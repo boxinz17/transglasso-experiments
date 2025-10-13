@@ -1,0 +1,23 @@
+[build-system]
+requires = ["flit_core >=3.2,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "transglasso"
+version = "0.1.0"
+description = "Trans-Glasso: A Transfer Learning Approach to Precision Matrix Estimation"
+authors = [
+    { name = "Authors", email = "contact@example.com" }
+]
+readme = "README.md"
+license = { text = "MIT" }  # or your license
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-learn",
+    "pandas",
+    "matplotlib"
+]
+
+[tool.flit.module]
+name = "transglasso"

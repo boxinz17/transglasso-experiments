@@ -1,0 +1,133 @@
+"""
+run_simulation_glasso_exp2.py
+
+This script runs Experiment 2 of the Graphical Lasso simulation suite.
+In this experiment, the source sample size is varied, while the target sample size is fixed for each model.
+
+USAGE:
+    python run_simulation_glasso_exp2.py <model_id> <n_source> <i_rand>
+
+ARGUMENTS:
+    model_id   : Integer in {0, 1, 2, 3}, selects model1–model4
+    n_source   : Source sample size (integer)
+    i_rand     : Index into rd_seed_array.npy (integer from 0 to 29)
+
+EXAMPLE:
+    python run_simulation_glasso_exp2.py 1 500 8
+
+OUTPUT:
+    - Logs saved to ./log/<model_name>/
+    - Results saved to ./result/<model_name>/
+"""
+
+import sys
+import os
+import numpy as np
+import pickle
+import time
+from sklearn.covariance import GraphicalLassoCV
+
+if __name__ == "__main__":
+    # ---------------------------- Parse Inputs ---------------------------- #
+    model_id = int(sys.argv[1])
+    n_source = int(sys.argv[2])
+    i_rand = int(sys.argv[3])
+
+    model_map = {0: ('model1', 300), 1: ('model2', 750), 2: ('model3', 150), 3: ('model4', 300)}
+    model_name, n_target = model_map[model_id]
+
+    alg_name = 'glasso'
+    exp_name = 'exp2'
+
+    print(f"Running model: {model_name}")
+    print(f"Target sample size: {n_target}")
+    print(f"Source sample size: {n_source}")
+
+    # ---------------------------- Load Random Seed ---------------------------- #
+    rd_seed_array = np.load('./rd_seed_array.npy').astype(int)
+    print("Random seed: {}".format(rd_seed_array[i_rand]))
+    rng = np.random.default_rng(seed=rd_seed_array[i_rand])
+
+    # ---------------------------- Load Model ---------------------------- #
+    with open(f"./models/simulation_{model_name}.pickle", "rb") as f:
+        prec_matix_array = pickle.load(f)
+
+    # ---------------------------- Setup Paths ---------------------------- #
+    log_dir = f'./log/{model_name}/'
+    result_dir = f'./result/{model_name}/'
+    os.makedirs(log_dir, exist_ok=True)
+    os.makedirs(result_dir, exist_ok=True)
+
+    log_name = f'{log_dir}{alg_name}_{model_name}_{exp_name}_nsource={n_source}_seed={rd_seed_array[i_rand]}.txt'
+    result_name = f'{result_dir}{alg_name}_{model_name}_{exp_name}_nsource={n_source}_seed={rd_seed_array[i_rand]}.pickle'
+
+    # ---------------------------- Generate Data ---------------------------- #
+    K = prec_matix_array.shape[0] - 1
+    d = prec_matix_array.shape[1]
+
+    target_data = rng.multivariate_normal(mean=np.zeros(d), cov=np.linalg.inv(prec_matix_array[0]), size=n_target)
+    source_data = [rng.multivariate_normal(mean=np.zeros(d), cov=np.linalg.inv(prec_matix_array[k+1]), size=n_source) for k in range(K)]
+
+    simulation_result = {}
+
+    # -------------------- Graphical Lasso on Target Only -------------------- #
+    print("\n==================== Target-Only Graphical Lasso ====================")
+    print("Fit Graphical Lasso with only target samples")
+    with open(log_name, "w") as f:
+        f.write("Fit Graphical Lasso with only target samples\n")
+
+    start_time = time.time()
+    glassocv = GraphicalLassoCV()
+    glassocv.fit(target_data)
+    end_time = time.time()
+
+    frob_err = np.linalg.norm(glassocv.precision_ - prec_matix_array[0])
+    frob_err_rela = frob_err / np.linalg.norm(prec_matix_array[0])
+    time_used = end_time - start_time
+
+    print("Frobenius norm error       : {:.4f}".format(frob_err))
+    print("Relative Frobenius error   : {:.4f}".format(frob_err_rela))
+    print("Time used (s)              : {:.2f}".format(time_used))
+
+    with open(log_name, "a") as f:
+        f.write(f"Regularization parameter: {glassocv.alpha_} | Frobenius norm error: {frob_err:.3f}\n")
+        f.write(f"Regularization parameter: {glassocv.alpha_} | Relative Frobenius norm error: {frob_err_rela:.3f}\n")
+        f.write(f"Time used: {time_used:.3f}(s)\n\n")
+
+    simulation_result['target-frob'] = frob_err
+    simulation_result['target-frob-relative'] = frob_err_rela
+    simulation_result['target-time'] = time_used
+
+    # -------------------- Graphical Lasso on Pooled Data -------------------- #
+    print("\n==================== Pooled Graphical Lasso ====================")
+    print("Fit Graphical Lasso with pooled samples")
+    with open(log_name, "a") as f:
+        f.write("Fit Graphical Lasso with pooled samples\n")
+
+    data = np.vstack([target_data] + source_data)
+
+    start_time = time.time()
+    glassocv = GraphicalLassoCV()
+    glassocv.fit(data)
+    end_time = time.time()
+
+    frob_err = np.linalg.norm(glassocv.precision_ - prec_matix_array[0])
+    frob_err_rela = frob_err / np.linalg.norm(prec_matix_array[0])
+    time_used = end_time - start_time
+
+    print("Frobenius norm error       : {:.4f}".format(frob_err))
+    print("Relative Frobenius error   : {:.4f}".format(frob_err_rela))
+    print("Time used (s)              : {:.2f}".format(time_used))
+
+    with open(log_name, "a") as f:
+        f.write(f"Regularization parameter: {glassocv.alpha_} | Frobenius norm error: {frob_err:.3f}\n")
+        f.write(f"Regularization parameter: {glassocv.alpha_} | Relative Frobenius norm error: {frob_err_rela:.3f}\n")
+        f.write(f"Time used: {time_used:.3f}(s)\n")
+
+    simulation_result['pooled-frob'] = frob_err
+    simulation_result['pooled-frob-relative'] = frob_err_rela
+    simulation_result['pooled-time'] = time_used
+
+    # ---------------------------- Save Results ---------------------------- #
+    with open(result_name, 'wb') as f:
+        pickle.dump(simulation_result, f)
