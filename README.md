@@ -82,7 +82,7 @@ pip install -r requirements.txt
 If you find this package or the methodology useful, please cite:
 
 ```
-@article{zhao2024trans,
+@article{transglasso2024,
   title={Trans-Glasso: A transfer learning approach to precision matrix estimation},
   author={Authors and Collaborators},
   journal={Preprint},
